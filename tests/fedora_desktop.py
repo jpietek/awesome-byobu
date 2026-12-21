@@ -54,7 +54,7 @@ def check_tab(name):
 def colors(y):
     # The virtual display has 24-bit TrueColor pixels stored as B, G, R, X.
     width = desktop.screen().width_in_pixels
-    data = root.get_image(0, y, width, 1, X.ZPixmap, 0xffffffff).data
+    data = win.get_image(0, y, width, 1, X.ZPixmap, 0xffffffff).data
     return [data[i:i + 3] for i in range(0, len(data), 4)]
 
 
@@ -76,6 +76,11 @@ with subprocess.Popen([home / '.local/bin/terminal-stats', 'collect']) as collec
         assert (geom.width, geom.height) == (desktop.screen().width_in_pixels, height)
         wait_for(lambda: subprocess.run(['tmux', 'has-session'], capture_output=True).returncode == 0,
                  'Konsole did not start the managed session')
+        def attached():
+            if launcher.poll() is not None:
+                raise AssertionError('Konsole exited before attaching to tmux')
+            return tmux('list-clients', '-F', '#{client_width}x#{client_height} #{client_termname}')
+        print('Attached', wait_for(attached, 'No attached terminal client'))
         check_tab('~')
         tmux('send-keys', 'cd ~/demo', 'Enter')
         check_tab('demo:topic')

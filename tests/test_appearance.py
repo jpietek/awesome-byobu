@@ -66,6 +66,7 @@ class AppearanceTests(unittest.TestCase):
         self.assertIn('Font=Hack Nerd Font Mono,13,', profile)
         self.assertIn('ScrollBarPosition=2', profile)
         self.assertIn('TerminalMargin=0', profile)
+        self.assertIn('Environment=TERM=xterm-256color,COLORTERM=truecolor\n', profile)
         self.assertIn('Opacity=0.75', palette)
         self.assertIn('[Background]\nColor=35,38,41', palette)
         self.assertIn('[Color1]\nColor=237,21,21', palette)

@@ -38,7 +38,7 @@ def appearance_files(root, home, system):
     scheme = "[General]\nDescription=Original Byobu Yakuake colors\nOpacity=%.2f\n\n" % (1 - source["Transparency"])
     scheme += "\n".join("[" + key + "]\nColor=" + rgb(value) + "\n" for key, value in palette.items())
     profile = ("[General]\nName=Terminal setup\nParent=FALLBACK/\nCommand=" + shlex.join([str(home / '.local/bin/start-byobu')]) +
-               "\nEnvironment=TERM=xterm-256color;COLORTERM=truecolor\nTerminalMargin=0\n\n"
+               "\nEnvironment=TERM=xterm-256color,COLORTERM=truecolor\nTerminalMargin=0\n\n"
                "[Appearance]\nColorScheme=TerminalSetup\nFont=Hack Nerd Font Mono,13,-1,5,50,0,0,0,0,0\n"
                "BoldIntense=true\nAntiAliasFonts=true\nUseFontLineChararacters=true\n\n"
                "[Scrolling]\nScrollBarPosition=2\nHistorySize=1000000\n")
