@@ -1,5 +1,6 @@
 """Run inside an isolated Fedora CI desktop with a freshly staged HOME."""
 import os
+from collections import Counter
 from pathlib import Path
 import subprocess
 import time
@@ -21,6 +22,11 @@ def wait_for(check, reason):
         if result := check():
             return result
         time.sleep(0.2)
+    if 'Terminal' in reason or 'colors' in reason:
+        print(tmux('list-clients', '-F', '#{client_width}x#{client_height} #{client_termfeatures}'))
+        print('First line', repr(tmux('capture-pane', '-ep').splitlines()[0][:180]))
+        for y in [*range(0, 130, 5), *range(height - 70, height, 5)]:
+            print(y, Counter(c[::-1].hex() for c in colors(y)).most_common(10))
     raise AssertionError(reason)
 
 
@@ -49,7 +55,7 @@ def colors(y):
     # The virtual display has 24-bit TrueColor pixels stored as B, G, R, X.
     width = desktop.screen().width_in_pixels
     data = root.get_image(0, y, width, 1, X.ZPixmap, 0xffffffff).data
-    return {data[i:i + 3] for i in range(0, len(data), 4)}
+    return [data[i:i + 3] for i in range(0, len(data), 4)]
 
 
 def rgb(hexcolor):
@@ -80,7 +86,7 @@ with subprocess.Popen([home / '.local/bin/terminal-stats', 'collect']) as collec
         assert tmux('show-options', '-gv', 'status') == '2'
         # Draw on the terminal's very first row. A menubar, toolbar, tabs,
         # title bar or desktop panel would put this stripe below the top.
-        tmux('send-keys', r"printf '\033[2J\033[H\033[48;2;29;78;216m\033[2K\033[0m\n'", 'Enter')
+        tmux('send-keys', r"printf '\033[2J\033[H\033[48;2;29;78;216m%-80s|\033[0m\n' FEDORA", 'Enter')
         wait_for(lambda: rgb('1d4ed8') in colors(3), 'Terminal did not reach the top edge')
         def status_rows():
             palette = set().union(*(colors(y) for y in range(height - 70, height, 3)))
