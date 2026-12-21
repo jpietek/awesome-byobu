@@ -10,6 +10,13 @@ case "$(uname -s)" in
             [ "$attempt" -lt 5 ] || exit 1
             sleep 1
         done ;;
-    Linux) exec konsole --profile TerminalSetup ;;
+    Linux)
+        # A separate window keeps the user's other Konsole sessions untouched.
+        # Older Konsole releases lack the toolbar switch.
+        set -- --separate --profile TerminalSetup --fullscreen --hide-menubar --hide-tabbar
+        if konsole --help 2>/dev/null | grep -q -- '--hide-toolbars'; then
+            set -- "$@" --hide-toolbars
+        fi
+        exec konsole "$@" ;;
     *) exit 1 ;;
 esac

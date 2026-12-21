@@ -24,7 +24,7 @@ set -g bell-action none
 set -g visual-bell off
 set -g visual-silence off
 set -g status-right @STATUS_FORMAT@
-set -g status-right-length 140
+set -g status-right-length 512
 
 # Tabs use the full upper row. Logo and right-aligned metrics/date sit below.
 # Keep tmux's native window-list styling, activity indicators, and overflow.
@@ -70,10 +70,9 @@ bind-key -T prefix 7 select-window -t ':=7'
 bind-key -T prefix 8 select-window -t ':=8'
 bind-key -T prefix 9 select-window -t ':=9'
 
-# iTerm2 understands OSC 8, so let tmux pass hyperlinks through instead of
-# flattening them to plain text.
+# Pass OSC 8 hyperlinks through to the terminal.
 set -as terminal-features ',xterm-256color:hyperlinks'
-set -as terminal-features ',iTerm2:hyperlinks'
+@TERMINAL_FEATURES@
 
 
 # C-a o: open the clipboard URL in the default browser.

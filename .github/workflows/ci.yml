@@ -82,3 +82,17 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - run: sh setup.sh --stage /tmp/terminal-setup-stage
       - run: python3 -m terminal_setup.cli --cache-dir /tmp/terminal-stats-ci/cache --state-dir /tmp/terminal-stats-ci/state collect --count 3
+      - name: Verify the visible Fedora terminal and live status bar
+        if: matrix.family == 'fedora'
+        shell: bash
+        run: |
+          dnf -y install xorg-x11-server-Xvfb openbox python3-xlib dbus-daemon
+          export HOME=/tmp/terminal-setup-stage DISPLAY=:94 QT_QPA_PLATFORM=xcb
+          export XDG_RUNTIME_DIR="$HOME/runtime"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          fc-cache "$HOME/.local/share/fonts/terminal-setup"
+          Xvfb "$DISPLAY" -screen 0 1600x900x24 -nolisten tcp &
+          trap 'kill "$xpid" || true' EXIT
+          xpid=$!
+          until test -S /tmp/.X11-unix/X94; do kill -0 "$xpid"; sleep 0.1; done
+          timeout 150 dbus-run-session -- bash -c 'openbox & python3 tests/fedora_desktop.py'

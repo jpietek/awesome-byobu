@@ -91,7 +91,9 @@ class LinuxBackend:
         return self.topology
 
     def battery(self):
-        supplies = list((self.sys / "class/power_supply").glob("*"))
+        # A wireless keyboard or mouse can expose its own charge here.
+        supplies = [p for p in (self.sys / "class/power_supply").glob("*")
+                    if read_text(p / "scope") != "Device"]
         ac = any(read_number(p / "online") == 1 for p in supplies
                  if read_text(p / "type") != "Battery")
         batteries = []

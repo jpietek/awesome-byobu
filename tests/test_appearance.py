@@ -64,6 +64,8 @@ class AppearanceTests(unittest.TestCase):
         profile = files[home / '.local/share/konsole/TerminalSetup.profile'][0].decode()
         palette = files[home / '.local/share/konsole/TerminalSetup.colorscheme'][0].decode()
         self.assertIn('Font=Hack Nerd Font Mono,13,', profile)
+        self.assertIn('ScrollBarPosition=2', profile)
+        self.assertIn('TerminalMargin=0', profile)
         self.assertIn('Opacity=0.75', palette)
         self.assertIn('[Background]\nColor=35,38,41', palette)
         self.assertIn('[Color1]\nColor=237,21,21', palette)
@@ -80,9 +82,12 @@ class AppearanceTests(unittest.TestCase):
         self.assertNotIn('HotKey Key Code', profile)
         self.assertNotIn('/Users/jan', json.dumps(profile))
 
-    def test_same_layout_and_colors_on_asahi(self):
-        self.assertEqual(config_text('profile.tmux', '/home/test', 'Darwin'),
-                         config_text('profile.tmux', '/home/test', 'Linux'))
+    def test_shared_layout_and_colors(self):
+        def layout(system):
+            profile = config_text('profile.tmux', '/home/test', system)
+            return [line.replace('', '') for line in profile.splitlines()
+                    if line and 'iTerm2:' not in line]
+        self.assertEqual(layout('Darwin'), layout('Linux'))
         self.assertIn('unbind-key -T prefix C-z', (ROOT / 'config/byobu/.tmux.conf').read_text())
 
 

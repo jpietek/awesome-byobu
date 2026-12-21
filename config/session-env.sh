@@ -1,7 +1,7 @@
 # Generated paths; this file is sourced by the managed launchers and services.
 terminal_setup_home=@INSTALL_HOME@
 terminal_setup_tools=@TOOLS_BIN@
-export PATH="$terminal_setup_tools:$terminal_setup_home/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:${PATH:-/usr/bin:/bin}:/usr/sbin:/sbin"
+export PATH="$terminal_setup_tools:$terminal_setup_home/.local/bin:/usr/local/bin:${PATH:-/usr/bin:/bin}:/usr/sbin:/sbin"
 export BYOBU_CONFIG_DIR="$terminal_setup_home/.config/byobu"
 export BYOBU_PREFIX=@BYOBU_PREFIX@
 export PATH="$BYOBU_PREFIX/bin:$PATH"

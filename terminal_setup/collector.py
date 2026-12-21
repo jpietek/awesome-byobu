@@ -8,7 +8,7 @@ import tempfile
 import time
 from .backends import create_backend
 from .model import Metrics
-from .render import render
+from .render import status_lines
 
 
 def atomic_write(path, text):
@@ -48,7 +48,7 @@ def collect(cache_dir, state_dir, interval=0.5, count=None, sensor=None):
                 start = time.monotonic()
                 snapshot = model.update(backend.sample())
                 atomic_write(cache / "metrics.json", json.dumps(snapshot, allow_nan=False) + "\n")
-                atomic_write(cache / "status.tmux", render(snapshot) + "\n")
+                atomic_write(cache / "status.tmux", status_lines(snapshot))
                 samples += 1
                 if not stopping and (count is None or samples < count):
                     time.sleep(max(0, interval - (time.monotonic() - start)))

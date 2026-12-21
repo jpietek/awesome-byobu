@@ -55,16 +55,20 @@ def memory_bar(mem):
     return bar + "#[fg=" + fg + "] %.0f%% #[default]" % (used / total * 100)
 
 
-def render(snapshot):
+def render(snapshot, compact=False):
     cores = snapshot["cpu"]["cores"]
     groups = {kind: [c for c in cores if c["kind"] == kind] for kind in ("performance", "efficiency", "unknown")}
     sparks = []
-    for kind, rows in groups.items():
+    # Keep every core on a wide terminal. For a narrow client, show the
+    # busiest core in each group so a single saturated thread stays visible.
+    stride = max(1, (len(cores) + 7) // 8) if compact else 1
+    for rows in groups.values():
         if not rows:
             continue
         line = ""
-        for row in rows:
-            pct = row["percent"]
+        for i in range(0, len(rows), stride):
+            pct = max((row["percent"] for row in rows[i:i + stride]
+                       if row["percent"] is not None), default=None)
             level = min(7, max(0, int(pct * 8 / 100))) if pct is not None else 0
             line += "#[fg=" + COLORS[level] + "]" + (GLYPHS[level] if pct is not None else "·")
         sparks.append(line)
@@ -85,8 +89,20 @@ def render(snapshot):
         if battery.get("eta_seconds") is not None:
             minutes = int(battery["eta_seconds"] / 60 + 0.5)
             text += " " + ("+" if battery["status"] == "Charging" else "") + "%dh%02dm" % (minutes // 60, minutes % 60)
-        line += badge("#fde047", text) + "#[default] "
+        line += badge("#fde047", "%.0f%%" % pct if compact else text) + "#[default] "
+    if compact:
+        return line
     for key, color, label in (("awake_seconds", "#a78bfa", " "), ("unlocked_seconds", "#fb923c", "󰌾 ")):
         if snapshot.get(key) is not None:
             line += badge(color, label + duration(snapshot[key]))
     return line + "#[default] "
+
+
+def status_lines(snapshot):
+    """Offer progressively shorter versions of the same sample to each client."""
+    cpu = snapshot["cpu"]["percent"]
+    mem = snapshot["memory"]
+    minimal = badge("#38bdf8", "CPU " + ("--" if cpu is None else "%.0f%%" % cpu))
+    if mem["total"]:
+        minimal += badge("#4ade80", "RAM %.0f%%" % (100 * mem["used"] / mem["total"]))
+    return "\n".join((render(snapshot), render(snapshot, compact=True), minimal + "#[default] ", ""))

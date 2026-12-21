@@ -12,7 +12,7 @@ from terminal_setup.backends.linux import LinuxBackend, cpu_counters, memory_inf
 from terminal_setup.collector import collect
 from terminal_setup.install import config_text
 from terminal_setup.model import Metrics
-from terminal_setup.render import render
+from terminal_setup.render import render, status_lines
 from terminal_setup.services import service_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +45,41 @@ class LinuxTests(unittest.TestCase):
         self.assertEqual(cpu["total"], 1010)
         self.assertEqual(cpu["busy"], 130)
         self.assertEqual(cpu["kind"], "unknown")
+
+    def test_peripheral_batteries_do_not_affect_system_charge(self):
+        self.battery('mouse', {'type': 'Battery', 'capacity': 9, 'scope': 'Device'})
+        self.assertIsNone(self.backend.battery())
+        self.battery('BAT0', {'type': 'Battery', 'capacity': 88, 'scope': 'System'})
+        self.assertEqual(self.backend.battery()['percent'], 88)
+
+    def test_wide_and_narrow_clients_share_the_same_metrics(self):
+        binary = ROOT / 'build/tmux-metrics-status'
+        if not binary.exists():
+            self.skipTest("native helper has not been built")
+        model = Metrics(self.root)
+        raw = self.backend.sample()
+        model.update(raw, 0, 100)
+        next_raw = copy.deepcopy(raw)
+        next_raw['cpu'][0].update(busy=180, total=1110)
+        sample = model.update(next_raw, 1, 101)
+        sample['cpu']['cores'] = [dict(id=i, kind='unknown', percent=100 if i == 42 else 0)
+                                  for i in range(128)]
+        cache = self.root / 'status.tmux'
+        cache.write_text(status_lines(sample))
+        def read(width):
+            return subprocess.check_output([str(binary), str(cache), str(width), '--once'], text=True)
+        wide = read(240)
+        self.assertEqual(wide, render(sample) + '\n')
+        self.assertEqual(wide.count('▁'), 127)
+        short = read(90)
+        self.assertEqual(short.count('▁'), 7)
+        self.assertIn('█', short)
+        for line in (wide, short):
+            for label in ('50.0%', '1.25', '60%', '↓', '↑'):
+                self.assertIn(label, line)
+        tiny = read(48)
+        self.assertIn('CPU 50%', tiny)
+        self.assertIn('RAM 60%', tiny)
 
     def test_linux_memory_uses_memavailable(self):
         memory = self.backend.sample()["memory"]
@@ -149,7 +184,10 @@ class ConfigurationTests(unittest.TestCase):
             self.assertNotIn("/Users/jan", text)
             self.assertNotIn("@STATUS_FORMAT@", text)
             self.assertNotIn("@RESURRECT_COMMAND@", text)
-        self.assertIn("", config_text("profile.tmux", "/home/test", "Linux"))
+        profile = config_text("profile.tmux", "/home/test", "Linux")
+        self.assertIn("", profile)
+        self.assertNotIn("iTerm2", profile)
+        self.assertIn("#{client_width}", profile)
 
     def test_status_client_marks_stale_cache(self):
         binary = ROOT / "build/tmux-metrics-status"

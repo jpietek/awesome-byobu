@@ -28,7 +28,7 @@ def config_text(name, home, system):
     home = Path(home)
     text = (ROOT / "config/byobu" / name).read_text()
     status = shlex.join([str(home / '.local/bin/tmux-metrics-status'), str(home / '.cache/terminal-setup/status.tmux')])
-    values = {"@STATUS_FORMAT@": "#(" + status + ")#[fg=#111827,bg=#facc15,bold] %b %d %H:%M ",
+    values = {"@STATUS_FORMAT@": "#(" + status + " #{client_width})#[fg=#111827,bg=#facc15,bold] %b %d %H:%M ",
               "@BASE_PROFILE@": str(home / '.config/byobu/base.tmux'),
               "@COLOR_PATH@": str(home / '.config/byobu/color.tmux'),
               "@DATETIME_PATH@": str(home / '.config/byobu/datetime.tmux'),
@@ -49,8 +49,8 @@ def config_text(name, home, system):
               "@AGENT_SAVE_COMMAND@": shlex.join([str(home / '.local/bin/byobu-agent-resume'), 'save'])}
     for key, value in values.items():
         text = text.replace(key, tmux_quote(value))
-    # Preserve the original Apple-hardware badge on macOS and Fedora Asahi.
-    text = text.replace("@LOGO@", "")
+    text = text.replace("@TERMINAL_FEATURES@", "set -as terminal-features ',iTerm2:hyperlinks'" if system == "Darwin" else "")
+    text = text.replace("@LOGO@", "" if system == "Darwin" else "")
     return text
 
 
