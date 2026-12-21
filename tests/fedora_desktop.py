@@ -86,6 +86,17 @@ with subprocess.Popen([home / '.local/bin/terminal-stats', 'collect']) as collec
         check_tab('demo:topic')
         tmux('send-keys', 'codex() { read -r answer; }', 'Enter', 'codex', 'Enter')
         check_tab('codex:demo:topic')
+        assert tmux('display-message', '-p', '#{@jan_agent_label}') == 'codex:demo:topic'
+        tmux('send-keys', 'Enter')
+        check_tab('demo:topic')
+        assert not tmux('display-message', '-p', '#{@jan_agent_label}')
+        tmux('send-keys', 'claude() { read -r answer; }', 'Enter', 'claude', 'Enter')
+        check_tab('claude:demo:topic')
+        tmux('send-keys', 'Enter')
+        check_tab('demo:topic')
+        # A shell function tests the preexec hook without making a network connection.
+        tmux('send-keys', 'ssh() { read -r answer; }', 'Enter', 'ssh -p 2222 me@fedora', 'Enter')
+        check_tab('ssh:fedora')
         tmux('send-keys', 'Enter')
         check_tab('demo:topic')
         assert tmux('show-options', '-gv', 'status') == '2'

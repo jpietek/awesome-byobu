@@ -20,10 +20,11 @@ often decorated panels—a fitting image for a terminal with multiple workspaces
 Read about [Japanese byōbu](https://en.wikipedia.org/wiki/By%C5%8Dbu), or visit
 the [original Byobu project](https://www.byobu.org/).
 
-**macOS is the primary supported environment:** macOS 15+ on Apple Silicon,
-Homebrew and iTerm2. Linux installers target Fedora 43+, Ubuntu 24.04+,
-Debian 12+, and current Arch, using Konsole and systemd user services.
-Intel Macs and real Linux desktop integration still need target-machine testing.
+On [Fedora 43+ and other Linux desktops](#start-from-scratch-on-linux),
+**Terminal setup** starts a fullscreen Konsole window. Byobu keeps both rows
+at the bottom, leaving the full top edge for the shell. The installer also
+supports Ubuntu 24.04+, Debian 12+ and current Arch with systemd user services.
+On macOS 15+ the profile uses Homebrew and iTerm2 on Apple Silicon.
 
 ## Start from scratch on macOS
 
@@ -201,10 +202,27 @@ Arch performs a full system upgrade. Byobu is currently an
 checksum-verified upstream **Byobu 7.19** into `~/.local/opt/byobu-7.19`.
 No AUR helper is needed. Its mobile companion is disabled at build time.
 
-Launch **Terminal setup** from the application menu. Shared Byobu keys, metrics
-and persistence are included. Ctrl-click integration and Hammerspoon gestures
-are macOS/iTerm features; `terminal-open-link` also works as a Linux command.
-Linux CPU quota enforcement is not implemented.
+### Using the fullscreen desktop
+
+Launch **Terminal setup** from the application menu or run
+`~/.local/bin/open-terminal-setup`. It opens a separate fullscreen window
+with the Konsole menu, toolbar, tabs and scrollbar hidden. Your regular
+Konsole profile and desktop shortcuts stay as you configured them.
+`~/.local/bin/start-byobu` attaches inside an existing terminal.
+
+* **Tabs** show the directory and Git branch, for example `demo:topic`.
+  Running Codex or Claude adds the agent name. SSH shows the destination.
+  At the next prompt the local name returns. Use `Ctrl+A` then `c` to open
+  a tab and `Ctrl+A` then `n` or `p` to switch.
+* **Stats** include CPU activity, load, memory, network rates and the clock.
+  A system battery adds charge and time estimates when available. Wake and
+  unlock timers appear after those events. Narrow clients get shorter bars.
+* **Sessions** save automatically. To update a checkout, run
+  `git pull --ff-only` and `sh setup.sh` from the repository. Open a new
+  tab to load updated shell hooks in an existing session.
+
+The [Fedora guide](docs/fedora-asahi.md) includes service checks. Linux
+CPU quota enforcement is not implemented.
 
 ## Packages and prerequisites
 

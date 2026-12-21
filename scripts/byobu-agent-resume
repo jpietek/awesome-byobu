@@ -1,40 +1,116 @@
 #!@PYTHON@
-import json, os, pathlib, shlex, subprocess, sys
-H=pathlib.Path(@INSTALL_HOME_PYTHON@); F=H/'.local/state/terminal-setup/byobu/agents.json'
-def run(*args): return subprocess.check_output(args,text=True).strip()
-if sys.argv[1]=='save':
-    procs={}
-    for line in run('/bin/ps','-axo','pid=,ppid=,comm=').splitlines():
-        p,pp,c=line.strip().split(None,2); procs[int(p)]=(int(pp),c)
-    saved=[]
-    for line in run('tmux','list-panes','-a','-F','#{session_name}:#{window_index}.#{pane_index}\t#{pane_pid}\t#{pane_current_path}').splitlines():
-        pane,pid,cwd=line.split('\t',2); root=int(pid)
-        children=[]
-        for p,(_,cmd) in procs.items():
-            q=p; seen=set()
-            while q in procs and q not in seen:
-                if q==root:
-                    children.append((p,cmd)); break
-                seen.add(q);q=procs[q][0]
-        agent=None
-        for p,cmd in children:
-            if pathlib.Path(cmd).name.startswith('claude') or '/claude/versions/' in cmd:
-                try:
-                    d=json.loads((H/f'.claude/sessions/{p}.json').read_text())
-                    agent=['claude','--resume',d['sessionId']]
-                except (OSError,KeyError,ValueError): agent=['claude','--continue']
-                break
-            if pathlib.Path(cmd).name=='codex': agent=['codex','resume','--last']
-        if agent:saved.append({'pane':pane,'cwd':cwd,'command':agent})
-    F.parent.mkdir(parents=True,exist_ok=True)
-    tmp=F.with_suffix('.tmp');tmp.write_text(json.dumps(saved,indent=2));tmp.chmod(0o600);tmp.replace(F)
-else:
-    for d in json.loads(F.read_text()) if F.exists() else []:
-        command='cd -- '+shlex.quote(d['cwd'])+' && '+shlex.join(d['command'])
-        if sys.argv[1]=='dry-run':print(d['pane'],command);continue
+"""Save resumable agent commands once per pane, alongside the retained layout."""
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+HOME = Path(@INSTALL_HOME_PYTHON@)
+STATE = HOME / '.local/state/terminal-setup/byobu'
+RESUME_ID = r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True).rstrip('\n')
+
+
+def resume_command(pid, process):
+    name = Path(process).name
+    session = HOME / f'.claude/sessions/{pid}.json'
+    if name.startswith('claude') or '/claude/versions/' in process or session.is_file():
         try:
-            current=run('tmux','display-message','-p','-t',d['pane'],'#{pane_current_command}')
-            if current not in ['zsh','bash','sh','fish']:continue
-            subprocess.run(['tmux','send-keys','-t',d['pane'],'-l',command],check=True)
-            subprocess.run(['tmux','send-keys','-t',d['pane'],'Enter'],check=True)
-        except subprocess.CalledProcessError:pass
+            sid = json.loads(session.read_text())['sessionId']
+            if re.fullmatch(RESUME_ID, sid):
+                return ['claude', '--resume', sid]
+        except (OSError, KeyError, TypeError, ValueError):
+            pass
+        flag, command, fallback = r'--resume(?:=|\s+)', ['claude', '--resume'], ['claude', '--continue']
+    elif name == 'codex' or name.startswith(('codex-x86_64', 'codex-aarch64')):
+        flag, command, fallback = r'\bresume\s+', ['codex', 'resume'], ['codex', 'resume', '--last']
+    else:
+        return None
+    # Retain only the session identifier, never the full arguments or prompt.
+    try:
+        args = run('/bin/ps', '-ww', '-p', str(pid), '-o', 'args=')
+    except subprocess.CalledProcessError:
+        return None
+    match = re.search(flag + '(' + RESUME_ID + r')(?=\s|$)', args)
+    return command + [match.group(1)] if match else fallback
+
+
+def agents():
+    children = {}
+    for line in run('/bin/ps', '-axo', 'pid=,ppid=,comm=').splitlines():
+        fields = line.split(None, 2)
+        if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
+            pid, parent, command = fields
+            children.setdefault(parent, []).append((pid, command))
+    seen = set()
+    fmt = '#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}\t#{pane_pid}\t#{pane_current_path}'
+    for line in run('tmux', 'list-panes', '-a', '-F', fmt).splitlines():
+        pane_id, pane, root, cwd = line.split('\t', 3)
+        if pane_id in seen:
+            continue
+        seen.add(pane_id)
+        queue = list(children.get(root, ()))
+        for pid, proc in queue:
+            command = resume_command(pid, proc)
+            if command:
+                yield {'pane': pane, 'cwd': cwd, 'command': command}
+                break
+            queue.extend(children.get(pid, ()))
+
+
+def save(path, records):
+    with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as f:
+        json.dump(records, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+
+
+def main(action):
+    layout = (STATE / 'resurrect/last').resolve()
+    linked = layout.with_name(layout.name + '.agents.json')
+    legacy = STATE / 'agents.json'
+    if action == 'save':
+        STATE.mkdir(parents=True, exist_ok=True)
+        records = list(agents())
+        save(legacy, records)
+        # The post-save-all hook runs after resurrect has discarded duplicate layouts.
+        if layout.is_file() and layout.parent == (STATE / 'resurrect').resolve():
+            save(linked, records)
+            for path in layout.parent.glob('tmux_resurrect_*.txt.agents.json'):
+                if not path.with_name(path.name[:-len('.agents.json')]).exists():
+                    path.unlink(missing_ok=True)
+        return
+    if action not in ('restore', 'dry-run'):
+        raise SystemExit('Expected save, restore or dry-run')
+    # A previous release wrote just agents.json. Once layout-specific records
+    # exist, never replay a different snapshot's agents into this one.
+    if not linked.is_file() and any(layout.parent.glob('tmux_resurrect_*.txt.agents.json')):
+        return
+    source = linked if linked.is_file() else legacy
+    if not source.is_file():
+        return
+    for record in json.loads(source.read_text()):
+        pane = record['pane']
+        command = 'cd -- ' + shlex.quote(record['cwd']) + ' && ' + shlex.join(record['command'])
+        if action == 'dry-run':
+            print(pane, command)
+            continue
+        try:
+            current = run('tmux', 'display-message', '-p', '-t', pane, '#{pane_current_command}')
+            if current in ('zsh', 'bash', 'sh', 'fish'):
+                subprocess.run(['tmux', 'send-keys', '-t', pane, '-l', command], check=True)
+                subprocess.run(['tmux', 'send-keys', '-t', pane, 'Enter'], check=True)
+        except subprocess.CalledProcessError:
+            continue
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])

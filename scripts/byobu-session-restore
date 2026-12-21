@@ -28,13 +28,22 @@ export TMUX="$(tmux display-message -p '#{socket_path},#{pid},0')"
 tmux set-option -g @jan-restoring 1
 if [ -s "$snapshot" ]; then
     expected_panes() {
-        awk -F '\t' '$1 == "pane" {print $2 ":" $3 "." $6}' "$snapshot" | sort
+        # A group shares its windows. Resurrect lists their panes only once.
+        awk -F '\t' '
+            $1 == "pane" {panes[$2] = panes[$2] $3 "." $6 "\n"; print $2 ":" $3 "." $6}
+            $1 == "grouped_session" {groups[$2] = $3}
+            END {
+                for (g in groups) {
+                    n = split(panes[groups[g]], ids, "\n")
+                    for (i = 1; i <= n; i++) if (ids[i] != "") print g ":" ids[i]
+                }
+            }' "$snapshot" | sort
     }
     actual_panes() {
         tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index}' | sort
     }
     /bin/bash "$terminal_setup_home/.config/byobu/plugins/tmux-resurrect/scripts/restore.sh"
-    if ! diff -q <(expected_panes) <(actual_panes) >/dev/null; then
+    if [ -n "$(comm -23 <(expected_panes) <(actual_panes))" ]; then
         echo 'Restore incomplete; autosave paused to protect the saved session.' >&2
         exit 1
     fi
@@ -46,9 +55,11 @@ if [ -s "$snapshot" ]; then
     while IFS= read -r target; do
         tmux select-window -t "$target"
     done < <(awk -F '\t' '$1 == "window" && $5 == 1 {print $2 ":" $3}' "$snapshot")
+    while IFS= read -r target; do
+        tmux select-window -t "$target"
+    done < <(awk -F '\t' '$1 == "grouped_session" && $5 ~ /^:[0-9]+$/ {print $2 $5}' "$snapshot")
+    "$terminal_setup_home/.local/bin/byobu-agent-resume" restore
 fi
-"$terminal_setup_home/.local/bin/byobu-agent-resume" restore
 tmux set-option -gu @jan-restoring
 echo "$(date): Byobu sessions restored."
 tmux list-sessions
-# Leave iTerm hidden; its existing tilde hotkey opens the Byobu profile.

@@ -3,7 +3,7 @@ autoload -Uz add-zsh-hook
 
 _jan_screen_title_precmd() {
     if [[ -n ${_JAN_TAB_AGENT_ACTIVE-} && -n ${TMUX-} ]]; then
-        tmux set-option -w -u -t "$TMUX_PANE" @jan_agent_label 2>/dev/null
+        tmux set-option -p -u -t "$TMUX_PANE" @jan_agent_label 2>/dev/null
         unset _JAN_TAB_AGENT_ACTIVE
     fi
     _jan_tab_emit
@@ -13,7 +13,7 @@ _jan_screen_title_precmd() {
 # For SSH, label the destination immediately; a remote prompt hook can add
 # the remote directory and branch. Never use the LOCAL cwd for SSH.
 _jan_screen_title_preexec() {
-    [[ -n $STY || -n $TMUX ]] || return
+    [[ -n ${STY-} || -n ${TMUX-} ]] || return 0
     local -a words
     words=("${(@Q)${(z)1}}")
     local word target="" command_name="" mode=""
@@ -26,21 +26,15 @@ _jan_screen_title_preexec() {
     done
     command_name=${words[start]:t}
     case $command_name in
-        codex)
+        codex|claude|claude-amagi)
+            local agent=${command_name%-amagi}
             _jan_tab_build
             if [[ -n ${TMUX-} ]]; then
-                tmux set-option -w -t "$TMUX_PANE" @jan_agent_label "codex:$JAN_TAB_LABEL"
+                # Another pane in this tab can have a different foreground agent.
+                tmux set-option -p -t "$TMUX_PANE" @jan_agent_label "$agent:$JAN_TAB_LABEL"
                 _JAN_TAB_AGENT_ACTIVE=1
             fi
-            print -rn -- $'\ek'"codex:$JAN_TAB_LABEL"$'\e\\'
-            return ;;
-        claude|claude-amagi)
-            _jan_tab_build
-            if [[ -n ${TMUX-} ]]; then
-                tmux set-option -w -t "$TMUX_PANE" @jan_agent_label "claude:$JAN_TAB_LABEL"
-                _JAN_TAB_AGENT_ACTIVE=1
-            fi
-            print -rn -- $'\ek'"claude:$JAN_TAB_LABEL"$'\e\\'
+            print -rn -- $'\ek'"$agent:$JAN_TAB_LABEL"$'\e\\'
             return ;;
     esac
     if [[ $command_name == ssh ]]; then

@@ -86,7 +86,12 @@ Session snapshots live in `~/.local/state/terminal-setup/byobu/`. The bundled
 plugins are pinned in `vendor/versions.json`, including the empty-pane-title
 fix. Only tmux-resurrect is loaded: the launcher/service owns restoration and
 the timer owns saving, avoiding continuum redraw polling or competing restores.
-Agent resumption is best-effort and uses the local agent CLIs/session state.
+The save hook records one entry per physical pane in a private
+`.agents.json` file next to the retained layout. When an exact Codex or
+Claude resume ID is available the restore helper uses it, otherwise it
+asks the CLI to continue in that directory. Only idle shell panes receive
+commands. Grouped sessions share their panes and retain their active windows.
+Use `~/.local/bin/byobu-agent-resume dry-run` to inspect the saved commands.
 Old private snapshots are not automatically replayed into the new server.
 
 Wake/unlock timestamps are collected by a native Mac agent or Fedora's D-Bus

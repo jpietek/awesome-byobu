@@ -8,7 +8,7 @@ configuration and the original `tmux-cpuspark`, `tmux-memstack`, `tmux-watts`,
 | Display | Preserved behavior |
 |---|---|
 | Tabs | Full upper row; blue active tab, slate inactive tabs, yellow activity indicator |
-| Lower row | Green Apple-hardware badge on the left, metrics/date on the right |
+| Lower row | Green Tux badge on Linux or Apple badge on macOS, with metrics and date on the right |
 | CPU plot | One ▁–█ glyph per CPU, P group before E group, original eight-color cool-to-red scale |
 | CPU/load badges | Cyan CPU percentage with one decimal, pink load with two decimals |
 | Memory | Eight cells with half-cell transitions: wired red, applications green, compressed purple, cached gray, empty dim |
@@ -29,22 +29,27 @@ and SHA-256 hashes under `assets/fonts/`.
 Installation adds a named **Terminal setup** profile to iTerm on macOS or
 Konsole/Yakuake on Fedora. `setup.sh` opens it and installs a launcher that
 selects it automatically. It does not replace your default profile or globally
-change desktop shortcuts. The same Apple badge is
-retained for the Apple hardware on both OSes. The renderer is shared, so the
-same supplied measurements yield the same tmux text, glyphs and RGB colors.
+change desktop shortcuts. The Linux launcher uses a separate fullscreen
+Konsole window and hides its menu, toolbar, tabs and scrollbar.
+
+Each client chooses a status layout based on its terminal width. Wide clients
+show each core. The compact layout plots the busiest core in each group and
+shortens the battery gauge. Small clients keep CPU and RAM percentages and
+the clock. All three use a single sample from the same collector.
 
 ## What “exact” does and does not mean
 
 This preserves the Byobu theme and its plot styles. Pixel-identical rendering
 between iTerm/macOS and Konsole/KDE is not guaranteed: font rasterization,
 display scale, opacity/compositing and glyph widths are terminal/desktop
-properties. Use the bundled font and true color; compare at the same terminal
-width so tmux's 140-column right-hand area is not clipped.
+properties. Use the bundled font and true color and compare at the same
+terminal width.
 
 Measurements differ between operating systems. Linux memory categories do not
 exactly correspond to macOS wired/application/compressed memory; unavailable
 Mac memory-pressure values are not invented. P/E grouping appears only when
-the kernel identifies the topology. Battery data depends on the Asahi driver.
+the kernel identifies the topology. Linux reads system batteries and skips
+peripheral batteries such as mice and headsets.
 Wake/unlock segments stay absent until their timestamp source supplies an event.
 The new wake bridge records resume events; the old Mac helper scanned `pmset`
 for deliberate lid/menu sleeps. Rate accounting and counter-reset handling
