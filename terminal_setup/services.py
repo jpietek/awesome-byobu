@@ -38,6 +38,10 @@ def service_files(system, home):
         data += "ExecStart=" + " ".join(systemd_arg(v) for v in command) + "\n"
         if name == "metrics":
             data += "Restart=on-failure\nRestartSec=5\n"
+        elif name == "session-restore":
+            # The detached tmux server stays in this unit's control group.
+            # Deactivating a oneshot after the script exits kills its panes.
+            data += "RemainAfterExit=yes\n"
         data += "\n[Install]\nWantedBy=default.target\n"
         result[".config/systemd/user/" + unit] = data.encode()
     result[".config/systemd/user/terminal-session-save.timer"] = (

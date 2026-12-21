@@ -176,6 +176,10 @@ class ConfigurationTests(unittest.TestCase):
         configs = service_files("Linux", "/home/test user")
         self.assertIn(b'"/home/test user/.local/bin/terminal-stats"', configs[".config/systemd/user/terminal-metrics.service"])
         self.assertIn(b"OnUnitActiveSec=60", configs[".config/systemd/user/terminal-session-save.timer"])
+        restore = configs[".config/systemd/user/terminal-session-restore.service"]
+        self.assertIn(b"Type=oneshot\n", restore)
+        self.assertIn(b"RemainAfterExit=yes\n", restore)
+        self.assertNotIn(b"RemainAfterExit", configs[".config/systemd/user/terminal-session-save.service"])
         self.assertFalse(any("LaunchAgents" in key for key in configs))
 
     def test_templates_have_no_machine_specific_paths(self):
